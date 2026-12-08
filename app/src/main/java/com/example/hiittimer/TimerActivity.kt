@@ -1,12 +1,16 @@
 package com.example.hiittimer
 
+import android.content.Context
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.os.Build
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.speech.tts.TextToSpeech
 import android.util.Log
 import android.view.WindowManager
@@ -71,6 +75,8 @@ class TimerActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun setupButtons() {
+        binding.btnPauseResume.contentDescription = "Pause timer"
+        binding.btnStop.contentDescription = "Stop workout"
         binding.btnPauseResume.setOnClickListener {
             if (isPaused) resumeTimer() else pauseTimer()
         }
@@ -84,6 +90,7 @@ class TimerActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun beginPhase(phase: Phase, round: Int) {
         state = RoundState(phase, round)
         renderPhase()
+        vibrateOnPhaseChange()
 
         if (phase == Phase.DONE) {
             binding.tvTimer.text = String.format(Locale.US, "%02d", 0)
@@ -159,12 +166,14 @@ class TimerActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         countDownTimer = null
         renderRemaining(remainingMs)
         binding.btnPauseResume.text = "RESUME"
+        binding.btnPauseResume.contentDescription = "Resume timer"
     }
 
     private fun resumeTimer() {
         if (!isPaused) return
         isPaused = false
         binding.btnPauseResume.text = "PAUSE"
+        binding.btnPauseResume.contentDescription = "Pause timer"
         if (remainingMs > 0L) {
             startCountdownTimer(remainingMs)
         } else {
@@ -181,6 +190,23 @@ class TimerActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             released = true
             toneGenerator.release()
             tts?.shutdown()
+        }
+    }
+
+    /** Short buzz per phase change so the timer works face-down / muted. */
+    private fun vibrateOnPhaseChange() {
+        try {
+            val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(
+                    VibrationEffect.createOneShot(200, VibrationEffect.DEFAULT_AMPLITUDE)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(200)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "vibrate failed", e)
         }
     }
 
@@ -245,6 +271,7 @@ class TimerActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (isPaused || remainingMs <= 0L) {
             isPaused = true
             binding.btnPauseResume.text = "RESUME"
+            binding.btnPauseResume.contentDescription = "Resume timer"
         } else {
             startCountdownTimer(remainingMs)
         }
