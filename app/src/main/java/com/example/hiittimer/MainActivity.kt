@@ -32,9 +32,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadSettings() {
-        workTime = prefs.getInt("workTime", 30)
-        restTime = prefs.getInt("restTime", 30)
-        rounds = prefs.getInt("rounds", 10)
+        // Clamp to the stepper ranges below: persisted values can be
+        // corrupted or restored from an older backup, and unclamped
+        // rounds=0 / negative durations would misbehave in the timer.
+        workTime = prefs.getInt("workTime", 30).coerceIn(1, 999)
+        restTime = prefs.getInt("restTime", 30).coerceIn(1, 999)
+        rounds = prefs.getInt("rounds", 10).coerceIn(1, 50)
         binding.cbStartDelay.isChecked = prefs.getBoolean("startDelay", true)
         binding.cbVoiceCoach.isChecked = prefs.getBoolean("voiceCoach", false)
     }
